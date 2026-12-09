@@ -210,12 +210,14 @@ A tag name must also start with an ASCII letter.
 
 Escaping keeps an address inside its attribute, but `hint.a` still links to whatever it is given — a `javascript:`
 address from stored data renders as a working link. When the address comes from data someone else may have written, use
-`hint.safe_a` instead. It takes the same arguments as `a` and links only to an `http` or `https` address with a host;
-anything else, or no `href` at all, renders the children in a `span` without a link:
+`hint.safe_a` instead. It takes the same arguments as `a` and links only to an `http` or `https` address with a host,
+or to a fragment alone, a place within the page, which cannot carry a scheme. Anything else, or no `href` at all,
+renders the children in a `span` without a link:
 
 ```python
 hint.safe_a(["Wikipedia"], {"href": "https://en.wikipedia.org/"})  # <a href="https://...">
 hint.safe_a(["Wikipedia"], {"href": "javascript:alert(1)"})        # <span>Wikipedia</span>
+hint.safe_a(["Top"], {"href": "#header"})                          # <a href="#header">
 ```
 
 The rendered `href` is rebuilt from the parsed address rather than copied from the stored one, so what reaches the page

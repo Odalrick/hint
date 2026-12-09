@@ -55,7 +55,7 @@ def test_escapes_an_allowed_address() -> None:
 def test_any_address_renders_as_text_or_a_web_link(address: str) -> None:
     rendered = render(safe_a([], {"href": address}))
     assert rendered == "<span></span>" or rendered.startswith(
-        ('<a href="http://', '<a href="https://'),
+        ('<a href="http://', '<a href="https://', '<a href="#'),
     )
 
 
@@ -72,3 +72,13 @@ def test_links_an_href_key_in_any_case_by_its_rebuilt_form() -> None:
 def test_refuses_two_href_keys() -> None:
     attrs = {"HREF": "javascript:alert(1)", "href": "https://x.org/"}
     assert render(safe_a(["x"], attrs)) == "<span>x</span>"
+
+
+@pytest.mark.parametrize("address", ["#header", "#", "#a%20b"])
+def test_links_a_fragment_as_written(address: str) -> None:
+    assert render(safe_a(["x"], {"href": address})) == f'<a href="{address}">x</a>'
+
+
+@pytest.mark.parametrize("address", ["?q=1#header", "page#header", "/#header"])
+def test_refuses_a_relative_address_that_is_more_than_a_fragment(address: str) -> None:
+    assert render(safe_a(["x"], {"href": address})) == "<span>x</span>"

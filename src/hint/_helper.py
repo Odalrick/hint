@@ -6,7 +6,7 @@ here, apart from the core vocabulary, and this module is expected to grow. Impor
 names from the package boundary (``hint``), not from here.
 """
 
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import SplitResult, urlsplit, urlunsplit
 
 from hint._core import Element, ElementOrStr, Renderable, element, render_stream
 
@@ -31,6 +31,9 @@ def render(node: Renderable) -> str:
 def safe_a(content: list[ElementOrStr], attrs: dict[str, str]) -> Element:
     """Build an ``a`` that links only to a web page: ``http`` or ``https``, with a host.
 
+    Or to a place within this page: a fragment alone (``#header``, ``#``) is the one
+    relative address allowed, since it cannot carry a scheme.
+
     For addresses from stored data that someone else may have written. The ``href`` is
     parsed and the rendered one rebuilt from its parts, so the stored value never
     reaches the page — only what the check judged. A refused or missing address
@@ -46,6 +49,19 @@ def safe_a(content: list[ElementOrStr], attrs: dict[str, str]) -> Element:
         parts = urlsplit(addresses[0])
     except ValueError:
         return element("span")(content, others)
+    if _is_fragment(addresses[0], parts):
+        return element("a")(content, {**others, "href": f"#{parts.fragment}"})
     if parts.scheme not in _WEB_SCHEMES or not parts.netloc:
         return element("span")(content, others)
     return element("a")(content, {**others, "href": urlunsplit(parts)})
+
+
+def _is_fragment(address: str, parts: SplitResult) -> bool:
+    """Only a fragment: a place within the page, the one relative address allowed.
+
+    Asked of the address as well as its parts, since ``urlsplit`` drops the ``#`` of an
+    empty fragment: ``#`` and the empty address parse alike, and only one is a link.
+    """
+    return "#" in address and not (
+        parts.scheme or parts.netloc or parts.path or parts.query
+    )
