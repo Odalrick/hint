@@ -6,7 +6,7 @@ here, apart from the core vocabulary, and this module is expected to grow. Impor
 names from the package boundary (``hint``), not from here.
 """
 
-from urllib.parse import SplitResult, urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from hint._core import Element, ElementOrStr, Renderable, element, render_stream
 
@@ -41,27 +41,79 @@ def safe_a(content: list[ElementOrStr], attrs: dict[str, str]) -> Element:
     degrades to text rather than failing the page. HTML attribute names ignore case,
     so ``HREF`` is checked too, and two spellings of it are refused.
     """
-    addresses = [value for name, value in attrs.items() if name.lower() == "href"]
-    others = {name: value for name, value in attrs.items() if name.lower() != "href"}
-    if len(addresses) != 1:
+    address, others = _split_href(attrs)
+    checked = None if address is None else _checked(address)
+    if checked is None:
         return element("span")(content, others)
+    return element("a")(content, {**others, "href": checked})
+
+
+def page_a(current: str, content: list[ElementOrStr], attrs: dict[str, str]) -> Element:
+    """Build an ``a`` that is never a link to the page it is on.
+
+    ``current`` is the absolute URL of the page being rendered. The ``href`` is resolved
+    against it, as a browser resolves it on a click; when that is exactly ``current``,
+    the children render in a ``span`` with the other attributes and
+    ``aria-current="page"``, so it takes the link's place and box. Otherwise the link is
+    to the resolved, absolute URL, with the caller's attributes as given — including an
+    ``aria-current`` the caller set to mark the current section, which is theirs to
+    know. A fragment alone is a place within this page, never the page itself: it is
+    always a link, and left relative. The resolved address must pass ``safe_a``'s check,
+    or the children render in a plain ``span``.
+    """
+    address, others = _split_href(attrs)
+    if address is None:
+        return element("span")(content, others)
+    fragment = _checked_fragment(address)
+    if fragment is not None:
+        return element("a")(content, {**others, "href": fragment})
     try:
-        parts = urlsplit(addresses[0])
+        resolved = urljoin(current, address)
     except ValueError:
         return element("span")(content, others)
-    if _is_fragment(addresses[0], parts):
-        return element("a")(content, {**others, "href": f"#{parts.fragment}"})
-    if parts.scheme not in _WEB_SCHEMES or not parts.netloc:
+    checked = _checked(resolved)
+    if checked is None:
         return element("span")(content, others)
-    return element("a")(content, {**others, "href": urlunsplit(parts)})
+    if checked == current:
+        return element("span")(content, {**others, "aria-current": "page"})
+    return element("a")(content, {**others, "href": checked})
 
 
-def _is_fragment(address: str, parts: SplitResult) -> bool:
-    """Only a fragment: a place within the page, the one relative address allowed.
+def _split_href(attrs: dict[str, str]) -> tuple[str | None, dict[str, str]]:
+    """Split off the one ``href``, in any case, from the rest; ``None`` for none or two.
+
+    HTML attribute names ignore case, so two spellings of ``href`` are two answers to
+    one question, and neither is trusted.
+    """
+    addresses = [value for name, value in attrs.items() if name.lower() == "href"]
+    others = {name: value for name, value in attrs.items() if name.lower() != "href"}
+    return (addresses[0] if len(addresses) == 1 else None), others
+
+
+def _checked(address: str) -> str | None:
+    """Rebuild the address from its parts when it is a web page or a fragment alone."""
+    fragment = _checked_fragment(address)
+    if fragment is not None:
+        return fragment
+    try:
+        parts = urlsplit(address)
+    except ValueError:
+        return None
+    if parts.scheme not in _WEB_SCHEMES or not parts.netloc:
+        return None
+    return urlunsplit(parts)
+
+
+def _checked_fragment(address: str) -> str | None:
+    """Rebuild the address when it is only a fragment: a place within the page.
 
     Asked of the address as well as its parts, since ``urlsplit`` drops the ``#`` of an
     empty fragment: ``#`` and the empty address parse alike, and only one is a link.
     """
-    return "#" in address and not (
-        parts.scheme or parts.netloc or parts.path or parts.query
-    )
+    try:
+        parts = urlsplit(address)
+    except ValueError:
+        return None
+    if "#" not in address or parts.scheme or parts.netloc or parts.path or parts.query:
+        return None
+    return f"#{parts.fragment}"

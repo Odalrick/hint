@@ -223,6 +223,22 @@ hint.safe_a(["Top"], {"href": "#header"})                          # <a href="#h
 The rendered `href` is rebuilt from the parsed address rather than copied from the stored one, so what reaches the page
 is exactly what was checked.
 
+### Links to the page you are on
+
+A link to where the reader already is does nothing but break the back button. `hint.page_a` takes the current page's
+absolute URL first, then the usual content and attributes. It resolves the `href` against that URL, as a browser does on
+a click, and renders a `span` with `aria-current="page"` when the result is exactly the current URL — byte for byte, so
+give each view one canonical URL. Anything else is a link to the resolved, absolute address, once it has passed
+`safe_a`'s check; a fragment alone is always a link, left as written. Whether an entry is the current _section_ is the
+caller's to say, with `aria-current="true"` on a real link:
+
+```python
+here = "https://example.com/things?q=dollars"
+hint.page_a(here, ["Search"], {"href": "things?q=dollars"})  # <span aria-current="page">Search</span>
+hint.page_a(here, ["All"], {"href": "things"})                # <a href="https://example.com/things">All</a>
+hint.page_a(here, ["Top"], {"href": "#header"})               # <a href="#header">Top</a>
+```
+
 ### Markdown
 
 With the `markdown` extra installed, `hint.markdown(text)` renders CommonMark (tables enabled) to `RawHtml`:
