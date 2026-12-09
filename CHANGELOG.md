@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.0](https://github.com/Odalrick/hint/compare/hint-html-v2.1.0...hint-html-v2.2.0) (2026-12-09)
+
+
+### Features
+
+* **tags:** add page_a, a link that is never to the current page ([#27](https://github.com/Odalrick/hint/issues/27)) ([d27c536](https://github.com/Odalrick/hint/commit/d27c53601497ada2735f4fd91ef724471926e7ed))
+
 ## [2.1.0](https://github.com/Odalrick/hint/compare/hint-html-v2.0.0...hint-html-v2.1.0) (2026-11-27)
 
 
