@@ -210,16 +210,34 @@ A tag name must also start with an ASCII letter.
 
 Escaping keeps an address inside its attribute, but `hint.a` still links to whatever it is given — a `javascript:`
 address from stored data renders as a working link. When the address comes from data someone else may have written, use
-`hint.safe_a` instead. It takes the same arguments as `a` and links only to an `http` or `https` address with a host;
-anything else, or no `href` at all, renders the children in a `span` without a link:
+`hint.safe_a` instead. It takes the same arguments as `a` and links only to an `http` or `https` address with a host,
+or to a fragment alone, a place within the page, which cannot carry a scheme. Anything else, or no `href` at all,
+renders the children in a `span` without a link:
 
 ```python
 hint.safe_a(["Wikipedia"], {"href": "https://en.wikipedia.org/"})  # <a href="https://...">
 hint.safe_a(["Wikipedia"], {"href": "javascript:alert(1)"})        # <span>Wikipedia</span>
+hint.safe_a(["Top"], {"href": "#header"})                          # <a href="#header">
 ```
 
 The rendered `href` is rebuilt from the parsed address rather than copied from the stored one, so what reaches the page
 is exactly what was checked.
+
+### Links to the page you are on
+
+A link to where the reader already is does nothing but break the back button. `hint.page_a` takes the current page's
+absolute URL first, then the usual content and attributes. It resolves the `href` against that URL, as a browser does on
+a click, and renders a `span` with `aria-current="page"` when the result is exactly the current URL — byte for byte, so
+give each view one canonical URL. Anything else is a link to the resolved, absolute address, once it has passed
+`safe_a`'s check; a fragment alone is always a link, left as written. Whether an entry is the current _section_ is the
+caller's to say, with `aria-current="true"` on a real link:
+
+```python
+here = "https://example.com/things?q=dollars"
+hint.page_a(here, ["Search"], {"href": "things?q=dollars"})  # <span aria-current="page">Search</span>
+hint.page_a(here, ["All"], {"href": "things"})                # <a href="https://example.com/things">All</a>
+hint.page_a(here, ["Top"], {"href": "#header"})               # <a href="#header">Top</a>
+```
 
 ### Markdown
 
